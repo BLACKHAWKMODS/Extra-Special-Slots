@@ -1,7 +1,8 @@
-- Fixed item icons disappearing after reopening Character.
-- Fixed missing first slot and backpack overlap.
-- Keeps the transit screen fix.
+# v1.2.0 — SPT 4.1.7
 
-For SPT 4.1.6. Extract the ZIP into your SPT folder. Existing users only need to replace the client DLL; keep your server config.
+- Updated server compatibility metadata and SPT 4.1.x package references.
+- Updated the client build to use the official reference-only NuGet packages.
+- No local SPT installation is required to compile the client.
+- Existing slot behavior, TSC ownership configuration, and Fika Headless guard are preserved.
 
-**Fika Headless:** Do not install the client side (`BepInEx`) on the headless server machine. Install it on playing PCs only. Keep the server component on the SPT backend.
+See README.md for build and installation instructions. Build and test both DLLs against SPT 4.1.7 before publishing a compiled release.

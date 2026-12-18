@@ -1,6 +1,13 @@
-# ExtraSpecialSlots v1.1.1 — SPT 4.1.6
+# ExtraSpecialSlots v1.2.0 — SPT 4.1.7
 
 Adds Special Slots 4–6 while keeping vanilla/SVM behavior and compatibility with TSC, SpecialSlots, and Fika.
+
+## Compatibility
+
+- SPT 4.1.7 and later 4.1.x releases.
+- EFT client build `0.16.9.5.40743`.
+- The 4.1.7 client game assembly is unchanged from 4.1.6, so the existing client patch targets remain valid.
+- The server component does not use the APIs changed in the SPT 4.1.7 migration notes.
 
 ## Features
 
@@ -33,7 +40,7 @@ SPT_Runtime\user\mods\ExtraSpecialSlots\
 
 ### Fika Headless
 
-Do not install `BlackHawk-ExtraSpecialSlots.Client.dll` on the headless instance. Keep the SPT server mod on the backend server. If Fika's mod validation marks `blackhawk.extraspecialslots.client` as required, update that rule before removing a preexisting headless copy; otherwise Fika may reject the headless client. Install the same v1.1.1 client DLL on each normal playing client.
+Do not install `BlackHawk-ExtraSpecialSlots.Client.dll` on the headless instance. Keep the SPT server mod on the backend server. If Fika's mod validation marks `blackhawk.extraspecialslots.client` as required, update that rule before removing a preexisting headless copy; otherwise Fika may reject the headless client. Install the same v1.2.0 client DLL on each normal playing client.
 
 If the client DLL is present on headless by mistake, its soft dependency on `com.fika.headless` loads the headless plugin first. ExtraSpecialSlots then detects it in BepInEx `Chainloader.PluginInfos` and disables its UI patches. Fika can still detect and validate the DLL's hash, so leaving an older client DLL on headless is not a reliable way to avoid version conflicts.
 
@@ -57,30 +64,32 @@ Allowed values: `ExtraSpecialSlots` or `TSC`.
 
 When SpecialSlots is installed, ExtraSpecialSlots makes sure the extra slots exist but does not try to override SpecialSlots filtering. SpecialSlots can apply its own configured filtering to the special slots.
 
-## Building against SPT 4.1.6
+## Building
 
-Use the DLLs from your actual SPT 4.1.6 game installation:
+Requires the .NET 10 SDK.
+
+The repository includes a root `nuget.config` for the official SP-Tushonka package feed and nuget.org. The client project uses reference-only NuGet packages, so you do not need to point it at a local SPT installation or commit game assemblies.
+
+Build the client:
 
 ```powershell
-dotnet build .\client\ExtraSpecialSlots.Client.csproj -c Release -p:SPTPath="C:\path\to\SPT 4.1.6"
+dotnet restore .\client\ExtraSpecialSlots.Client.csproj
+dotnet build .\client\ExtraSpecialSlots.Client.csproj -c Release --no-restore
 ```
 
-Build the backend server mod separately; it restores the SPT 4.1.6 NuGet packages:
+Build the backend server mod:
 
 ```powershell
-dotnet build .\server\ExtraSpecialSlots.csproj -c Release
+dotnet restore .\server\ExtraSpecialSlots.csproj
+dotnet build .\server\ExtraSpecialSlots.csproj -c Release --no-restore
 ```
 
 The client and server DLLs appear in their respective `bin\Release` folders. Install the server DLL only on the SPT backend server. The headless PC does not need the client UI DLL.
 
+For a quick client build on Windows, run `build-client.bat` from the repository root.
+
+## Previous fixes
+
 v1.1.0 fixed the map transit transfer screen freezing when it opens. Inventory transfers to the hideout stash during transit are separate and should be tested with Fika Strict Inventory Sync enabled.
 
-
-## v1.1.1
-
-- Fixed disappearing item icons after reopening Character.
-- Fixed missing first slot and backpack overlap.
-- Keeps the transit screen fix.
-
-Client update only; the included server component remains v1.1.0.
-For source builds, run `build-client.bat`.
+v1.1.1 fixed disappearing item icons after reopening Character, the missing first slot, and backpack overlap. It also kept the transit screen fix.
