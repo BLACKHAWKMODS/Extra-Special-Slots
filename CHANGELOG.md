@@ -1,3 +1,11 @@
+# v1.2.0 — SPT 4.1.7
+
+- Updated server mod compatibility metadata for SPT 4.1.7.
+- Updated server build dependencies to the official SPT 4.1.x NuGet package versions.
+- Migrated the client project to the official reference-only BepInEx and game assembly NuGet packages.
+- Removed the requirement to build the client against a local SPT installation.
+- Preserved the existing special-slot, filtering, TSC, and Fika Headless behavior.
+
 # v1.1.1
 
 - Fixed item icons disappearing after reopening Character.
@@ -6,7 +14,7 @@
 
 For SPT 4.1.6. Extract the ZIP into your SPT folder. Existing users only need to replace the client DLL; keep your server config.
 
-**Fika Headless:** Do not install the client side (`BepInEx`) on the headless server machine. Install it on playing PCs only. Keep the server component on the SPT backend.
+**Fika Headless:** Do not install the client DLL in `BepInEx\plugins` on the headless PC. Install the server mod in `SPT_Runtime\user\mods` on the SPT server.
 
 # Changelog
 
@@ -27,4 +35,3 @@ For SPT 4.1.6. Extract the ZIP into your SPT folder. Existing users only need to
 - SpecialSlots filtering compatibility.
 - Configurable TSC ownership for Special Slot 4.
 - Fika Headless client-plugin safety guard using a soft dependency plus the official `com.fika.headless` BepInEx GUID.
-
