@@ -18,7 +18,7 @@ public sealed class ExtraSpecialSlotsPlugin : BaseUnityPlugin
 {
     public const string Guid = "blackhawk.extraspecialslots.client";
     public const string Name = "ExtraSpecialSlots";
-    public const string Version = "1.1.1";
+    public const string Version = "1.2.0";
 
     internal static ManualLogSource Log = null!;
     private static ExtraSpecialSlotsPlugin? _instance;
@@ -125,4 +125,3 @@ public sealed class ExtraSpecialSlotsPlugin : BaseUnityPlugin
         }
     }
 }
-
