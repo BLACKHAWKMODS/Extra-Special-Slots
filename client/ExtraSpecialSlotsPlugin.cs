@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using BepInEx;
 using BepInEx.Bootstrap;
+using BepInEx.Configuration;
 using BepInEx.Unity.IL2CPP;
 using EFT.UI.DragAndDrop;
 using HarmonyLib;
