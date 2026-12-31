@@ -54,7 +54,7 @@ The optional row reserves the required height on the pockets panel. The backpack
 BepInEx\plugins\ExtraSpecialSlots\
     BlackHawk-ExtraSpecialSlots.Client.dll
 
-SPT_Runtime\user\mods\ExtraSpecialSlots\
+user\mods\ExtraSpecialSlots\
     BlackHawk-ExtraSpecialSlots.Server.dll
 ```
 
