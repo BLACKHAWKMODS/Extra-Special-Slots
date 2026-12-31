@@ -13,8 +13,8 @@ using SPTarkov.Server.Core.Models.Spt.Tables;
 namespace BlackHawk.ExtraSpecialSlots;
 
 /// <summary>
-/// Adds missing SpecialSlot4-6 to the compatible Pockets equipment
-/// template without replacing or modifying SpecialSlot1-3.
+/// Adds missing SpecialSlot5-9 to the compatible Pockets equipment
+/// template without replacing or modifying native SpecialSlot1-4 (including the camera slot).
 ///
 /// Compatibility design:
 /// - SVM: we do not touch the pocket definitions or SVM-owned settings.
@@ -28,18 +28,15 @@ public sealed class ExtraSpecialSlotsPreload(TemplateTable templateTable, ISptLo
 {
     private static readonly string[] CompatiblePocketsTemplateIds = ["627a4e6b255f7527fb05a0f6", "65e080be269cbd5c5005e529"];
 
-    private static readonly string[] BlackHawkExtraSlotIds = ["SpecialSlot4", "SpecialSlot5", "SpecialSlot6"];
+    private static readonly string[] BlackHawkExtraSlotIds = ["SpecialSlot5", "SpecialSlot6", "SpecialSlot7", "SpecialSlot8", "SpecialSlot9"];
 
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
         logger.Info("[ExtraSpecialSlots] OnLoadAsync entered.");
         cancellationToken.ThrowIfCancellationRequested();
 
-        var config = ExtraSpecialSlotsConfig.Load(logger);
-        var tscInstalled = IsTscInstalled();
         var specialSlotsInstalled = IsSpecialSlotsInstalled();
-        var tscOwnsSlot4 = tscInstalled && config.TscOwnsSlot4;
-        logger.Info($"[ExtraSpecialSlots] TSC detected = {tscInstalled}; SpecialSlot4 owner = {(tscOwnsSlot4 ? "TSC" : "ExtraSpecialSlots")}.");
+        logger.Info("[ExtraSpecialSlots] Native SpecialSlot1-4 are preserved, including SPT 5.0's camera slot.");
         logger.Info($"[ExtraSpecialSlots] SpecialSlots (jbs4bmx) detected = {specialSlotsInstalled}. ExtraSpecialSlots does not widen filters; SpecialSlots may apply its own configured filters later in its PostDBModLoader stage.");
 
         var processed = 0;
@@ -72,11 +69,6 @@ public sealed class ExtraSpecialSlotsPreload(TemplateTable templateTable, ISptLo
 
             foreach (var id in BlackHawkExtraSlotIds)
             {
-                if (id == "SpecialSlot4" && tscOwnsSlot4)
-                {
-                    logger.Info($"[ExtraSpecialSlots] Pockets {pocketsId}: Server config assigns SpecialSlot4 to TSC; leaving it untouched.");
-                    continue;
-                }
                 if (existingIds.Contains(id))
                 {
                     logger.Info($"[ExtraSpecialSlots] Pockets {pocketsId}: {id} already exists; preserving it.");
@@ -95,8 +87,7 @@ public sealed class ExtraSpecialSlotsPreload(TemplateTable templateTable, ISptLo
             processed++;
         }
 
-        logger.Info($"[ExtraSpecialSlots] Preload complete. Processed {processed} Pockets template(s). " +
-                    (tscOwnsSlot4 ? "TSC owns SpecialSlot4; ExtraSpecialSlots owns missing SpecialSlot5-6." : "ExtraSpecialSlots owns missing SpecialSlot4-6."));
+        logger.Info($"[ExtraSpecialSlots] Preload complete. Processed {processed} Pockets template(s). Native SpecialSlot1-4 were preserved; ExtraSpecialSlots owns missing SpecialSlot5-9.");
         return Task.CompletedTask;
     }
 
@@ -160,16 +151,6 @@ public sealed class ExtraSpecialSlotsPreload(TemplateTable templateTable, ISptLo
             var name = a.GetName().Name ?? string.Empty;
             return name.Contains("SpecialSlots", StringComparison.OrdinalIgnoreCase)
                 && !name.Contains("ExtraSpecialSlots", StringComparison.OrdinalIgnoreCase);
-        });
-    }
-
-    private static bool IsTscInstalled()
-    {
-        return AppDomain.CurrentDomain.GetAssemblies().Any(a =>
-        {
-            var name = a.GetName().Name ?? string.Empty;
-            return name.Contains("TacticalServicesControl", StringComparison.OrdinalIgnoreCase)
-                || name.Contains("Tylevo.TacticalServicesControl", StringComparison.OrdinalIgnoreCase);
         });
     }
 
