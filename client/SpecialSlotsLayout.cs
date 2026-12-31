@@ -68,12 +68,12 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
 
     internal void LogBindings()
     {
-        ExtraSpecialSlotsPlugin.Log.LogInfo(
+        ExtraSpecialSlotsPlugin.LogSource.LogInfo(
             $"Special-slot layout bound {_views.Count} views; optional row visible = {ShouldShowOptionalRow()}.");
 
         if (_views.Count < 6)
         {
-            ExtraSpecialSlotsPlugin.Log.LogWarning("Special-slot layout has fewer than six views.");
+            ExtraSpecialSlotsPlugin.LogSource.LogWarning("Special-slot layout has fewer than six views.");
         }
     }
 
@@ -242,7 +242,7 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
         }
         catch (Exception ex)
         {
-            ExtraSpecialSlotsPlugin.Log.LogError("Special-slot layout failed: " + ex);
+            ExtraSpecialSlotsPlugin.LogSource.LogError("Special-slot layout failed: " + ex);
             // Do not repeatedly run a failed cosmetic layout.
             enabled = false;
         }
@@ -279,7 +279,7 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
         }
         catch (Exception ex)
         {
-            ExtraSpecialSlotsPlugin.Log.LogWarning("Could not reserve backpack spacing: " + ex.Message);
+            ExtraSpecialSlotsPlugin.LogSource.LogWarning("Could not reserve backpack spacing: " + ex.Message);
         }
     }
 
