@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
 using BepInEx;
-using BepInEx.Bootstrap;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
+using System.Reflection;
 using EFT.UI.DragAndDrop;
 using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 using Il2CppInterop.Runtime.Injection;
 using UnityEngine;
 using UnityEngine.UI;
@@ -14,6 +15,7 @@ using UnityEngine.UI;
 namespace BlackHawk.ExtraSpecialSlots.Client;
 
 [BepInPlugin(Guid, Name, Version)]
+[BepInDependency("com.sptushonka.core")]
 [BepInDependency("com.fika.headless", BepInDependency.DependencyFlags.SoftDependency)]
 public sealed class ExtraSpecialSlotsPlugin : BasePlugin
 {
@@ -35,7 +37,7 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
             false,
             "Show the optional third row (SpecialSlot7-9). The row also stays visible automatically while it contains items.");
 
-        if (Chainloader.PluginInfos.ContainsKey(FikaHeadlessGuid))
+        if (IL2CPPChainloader.Instance.Plugins.ContainsKey(FikaHeadlessGuid))
         {
             Log.LogInfo($"{Name} {Version}: Fika Headless detected; client UI patches skipped.");
             return;
@@ -45,17 +47,8 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
         {
             ClassInjector.RegisterTypeInIl2Cpp<SpecialSlotsLayout>();
 
-            var target = AccessTools.Method(typeof(SearchableSlotView), nameof(SearchableSlotView.CreateSlots));
-            if (target == null)
-            {
-                Log.LogError($"{Name}: SearchableSlotView.CreateSlots was not found; leaving the native UI unchanged.");
-                return;
-            }
-
-            var harmony = new Harmony(Guid);
-            harmony.Patch(
-                target,
-                postfix: new HarmonyMethod(typeof(ExtraSpecialSlotsPlugin), nameof(CreateSlotsPostfix)));
+            new SpecialSlotsCreateSlotsPatch().Enable();
+            ModulePatch.Summarise(Name);
 
             Log.LogInfo($"{Name} {Version}: SPT 5.0.1 IL2CPP inventory patch installed.");
         }
@@ -65,7 +58,7 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
         }
     }
 
-    private static void CreateSlotsPostfix(SearchableSlotView __instance)
+    internal static void CreateSlotsPostfix(SearchableSlotView __instance)
     {
         try
         {
@@ -152,5 +145,19 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
         const string prefix = "SpecialSlot";
         return slotId.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
                int.TryParse(slotId.Substring(prefix.Length), out number);
+    }
+}
+
+public sealed class SpecialSlotsCreateSlotsPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(SearchableSlotView), nameof(SearchableSlotView.CreateSlots));
+    }
+
+    [PatchPostfix]
+    public static void Postfix(SearchableSlotView __instance)
+    {
+        ExtraSpecialSlotsPlugin.CreateSlotsPostfix(__instance);
     }
 }
