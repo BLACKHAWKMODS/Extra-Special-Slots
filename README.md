@@ -10,7 +10,7 @@ Adds two special slots to the four native SPT 5.0 pockets slots, plus an optiona
 - BepInEx 6 (BepInXDX)
 - .NET 10
 
-This is a full client migration from the SPT 4.1 Mono/BepInEx 5 plugin. The old v1.x client DLL is not compatible with SPT 5.0.
+This is a full client migration from the SPT 4.1 Mono/BepInEx 5 plugin. The old v1.x client DLL is not compatible with SPT 5.0. The client plugin requires the SPT core client module (`com.sptushonka.core`), which provides SPT's `ModulePatch` API.
 
 ## Slot layout
 
