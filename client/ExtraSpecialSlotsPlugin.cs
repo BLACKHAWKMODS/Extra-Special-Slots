@@ -76,10 +76,17 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
                 return;
             }
 
-            var views = new List<SlotView>();
-            for (var i = 0; i < panel.childCount; i++)
+            var panelRect = panel as RectTransform;
+            if (panelRect == null)
             {
-                var child = panel.GetChild(i);
+                LogSource.LogWarning("ExtraSpecialSlots: the special-slot panel has no RectTransform.");
+                return;
+            }
+
+            var views = new List<SlotView>();
+            for (var i = 0; i < panelRect.childCount; i++)
+            {
+                var child = panelRect.GetChild(i);
                 var view = child.GetComponent<SlotView>();
                 if (view == null || view == template || view.Slot == null)
                 {
@@ -109,7 +116,7 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
                 return;
             }
 
-            var layout = panel.GetComponent<SpecialSlotsLayout>();
+            var layout = panelRect.GetComponent<SpecialSlotsLayout>();
             if (layout == null)
             {
                 var horizontal = panel.GetComponent<HorizontalLayoutGroup>();
@@ -121,14 +128,14 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
                     horizontal.enabled = false;
                 }
 
-                layout = panel.gameObject.AddComponent<SpecialSlotsLayout>();
+                layout = panelRect.gameObject.AddComponent<SpecialSlotsLayout>();
                 layout.Initialize(padding, spacing);
             }
 
             layout.Bind(__instance, template, views.ToArray());
             layout.Apply();
             layout.LogBindings();
-            LayoutRebuilder.MarkLayoutForRebuild(panel);
+            LayoutRebuilder.MarkLayoutForRebuild(panelRect);
 
             LogSource.LogInfo($"ExtraSpecialSlots: arranged {views.Count} special-slot views; optional row visible = {layout.OptionalRowVisible}.");
         }
