@@ -21,7 +21,7 @@ namespace BlackHawk.ExtraSpecialSlots;
 /// - SpecialSlots: we do not replace its existing three slots or its filters.
 ///   BlackHawk-created slots deep-clone the current SpecialSlot3 definition,
 ///   including its current filters, without widening them.
-/// - Re-running is idempotent: existing SpecialSlot5-6 are detected and kept. SpecialSlot4 is preserved for TSC/other mods.
+/// - Re-running is idempotent: existing SpecialSlot5-9 are detected and kept. Native SpecialSlot4 remains owned by SPT as the camera slot.
 /// </summary>
 [Injectable(TypePriority = OnLoadOrder.Preload + 1)]
 public sealed class ExtraSpecialSlotsPreload(TemplateTable templateTable, ISptLogger<ExtraSpecialSlotsPreload> logger) : IOnLoad
