@@ -1,37 +1,16 @@
-# v1.2.0 — SPT 4.1.7
+# v2.0.0 — SPT 5.0.1
 
-- Updated server mod compatibility metadata for SPT 4.1.7.
-- Updated server build dependencies to the official SPT 4.1.x NuGet package versions.
-- Migrated the client project to the official reference-only BepInEx and game assembly NuGet packages.
-- Removed the requirement to build the client against a local SPT installation.
-- Preserved the existing special-slot, filtering, TSC, and Fika Headless behavior.
+- Ported the client plugin from Mono/BepInEx 5 to Unity 6 IL2CPP/BepInEx 6.
+- Updated the client game references to EFT build `1.3.5.1.48982`.
+- Updated server dependencies and compatibility metadata to SPT 5.0.1.
+- Preserved native `SpecialSlot1–4`; the fourth camera slot is no longer created or claimed by this mod.
+- Added `SpecialSlot5–6` as the two always-visible extra slots.
+- Added `SpecialSlot7–9` as backing slots for the optional third row.
+- Added the `ShowAdditionalRow` BepInEx setting for the F12 Configuration Manager.
+- Keeps the optional row visible while it contains items.
+- Reserves vertical space so the third row does not overlap the backpack.
+- Retained cloned `SpecialSlot3` filtering and the Fika Headless client safety guard.
 
-# v1.1.1
+# Previous releases
 
-- Fixed item icons disappearing after reopening Character.
-- Fixed missing first slot and backpack overlap.
-- Keeps the transit screen fix.
-
-For SPT 4.1.6. Extract the ZIP into your SPT folder. Existing users only need to replace the client DLL; keep your server config.
-
-**Fika Headless:** Do not install the client DLL in `BepInEx\plugins` on the headless PC. Install the server mod in `SPT_Runtime\user\mods` on the SPT server.
-
-# Changelog
-
-## 1.1.0 — SPT 4.1.6
-
-- Fixed the map transit transfer screen freezing when it opens.
-- Fixed the backpack sometimes missing from the transfer screen.
-- Built the server mod with SPT 4.1.6.
-
-**Fika Headless:** Do not install the client DLL in `BepInEx\plugins` on the headless PC. Install the server mod in `SPT_Runtime\user\mods` on the SPT server.
-
-## 1.0.0
-
-- Initial public release.
-- Adds Special Slots 4–6.
-- 3 × 2 special-slot layout without expanding inventory width.
-- Vanilla/SVM filter inheritance.
-- SpecialSlots filtering compatibility.
-- Configurable TSC ownership for Special Slot 4.
-- Fika Headless client-plugin safety guard using a soft dependency plus the official `com.fika.headless` BepInEx GUID.
+See the `spt-4.1.7` branch for the SPT 4.1.x v1.x releases.
