@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using BepInEx;
 using BepInEx.Bootstrap;
 using BepInEx.Configuration;
+using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
 using EFT.UI.DragAndDrop;
 using HarmonyLib;
@@ -22,10 +23,12 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
 
     private const string FikaHeadlessGuid = "com.fika.headless";
 
+    internal static ManualLogSource LogSource = null!;
     internal static ConfigEntry<bool> ShowAdditionalRow = null!;
 
     public override void Load()
     {
+        LogSource = Log;
         ShowAdditionalRow = Config.Bind(
             "Layout",
             "ShowAdditionalRow",
@@ -76,7 +79,7 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
             var template = __instance._specSlotTemplate;
             if (panel == null || template == null)
             {
-                Log.LogWarning("ExtraSpecialSlots: the special-slot panel/template is unavailable.");
+                LogSource.LogWarning("ExtraSpecialSlots: the special-slot panel/template is unavailable.");
                 return;
             }
 
@@ -109,7 +112,7 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
             // This mod supplies SpecialSlot5-6 and optional SpecialSlot7-9.
             if (views.Count < 6)
             {
-                Log.LogWarning($"ExtraSpecialSlots: found {views.Count} special-slot views; expected at least 6. The native layout was left unchanged.");
+                LogSource.LogWarning($"ExtraSpecialSlots: found {views.Count} special-slot views; expected at least 6. The native layout was left unchanged.");
                 return;
             }
 
@@ -134,12 +137,12 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
             layout.LogBindings();
             LayoutRebuilder.MarkLayoutForRebuild(panel);
 
-            Log.LogInfo($"ExtraSpecialSlots: arranged {views.Count} special-slot views; optional row visible = {layout.OptionalRowVisible}.");
+            LogSource.LogInfo($"ExtraSpecialSlots: arranged {views.Count} special-slot views; optional row visible = {layout.OptionalRowVisible}.");
         }
         catch (Exception e)
         {
             // A cosmetic inventory patch must never prevent the inventory screen opening.
-            Log.LogError($"ExtraSpecialSlots: failed to arrange the special-slot panel: {e}");
+            LogSource.LogError($"ExtraSpecialSlots: failed to arrange the special-slot panel: {e}");
         }
     }
 
