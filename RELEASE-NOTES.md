@@ -1,8 +1,16 @@
-# v1.2.0 — SPT 4.1.7
+# v2.0.0 — SPT 5.0.1
 
-- Updated server compatibility metadata and SPT 4.1.x package references.
-- Updated the client build to use the official reference-only NuGet packages.
-- No local SPT installation is required to compile the client.
-- Existing slot behavior, TSC ownership configuration, and Fika Headless guard are preserved.
+### Compatibility
+- Ported the client to Unity 6 / IL2CPP and BepInEx 6.
+- Updated server references and metadata to SPT 5.0.1.
+- Requires EFT client build `1.3.5.1.48982`.
 
-See README.md for build and installation instructions. Build and test both DLLs against SPT 4.1.7 before publishing a compiled release.
+### Slot behavior
+- Keeps the four native SPT 5.0 slots, including the camera slot.
+- Adds `SpecialSlot5–6` by default.
+- Adds `SpecialSlot7–9` as an optional third row controlled by the BepInEx F12 configuration menu.
+- Keeps the optional row visible while it contains items.
+- Reserves vertical space so the new row does not overlap the backpack.
+
+### Installation
+Install the client and server DLLs using the paths in README.md. For Fika, install the client DLL on player clients only and the server DLL on the backend.
