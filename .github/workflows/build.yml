@@ -1,0 +1,54 @@
+name: Build SPT 5.0.1
+
+on:
+  push:
+    branches:
+      - spt-5.0.1
+  pull_request:
+    branches:
+      - spt-5.0.1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore client
+        run: dotnet restore ./client/ExtraSpecialSlots.Client.csproj
+
+      - name: Build client
+        run: dotnet build ./client/ExtraSpecialSlots.Client.csproj -c Release --no-restore
+
+      - name: Restore server
+        run: dotnet restore ./server/ExtraSpecialSlots.csproj
+
+      - name: Build server
+        run: dotnet build ./server/ExtraSpecialSlots.csproj -c Release --no-restore
+
+      - name: Stage release
+        run: |
+          mkdir -p package/BepInEx/plugins/ExtraSpecialSlots
+          mkdir -p package/SPT_Runtime/user/mods/ExtraSpecialSlots
+          cp client/bin/Release/net10.0/BlackHawk-ExtraSpecialSlots.Client.dll package/BepInEx/plugins/ExtraSpecialSlots/
+          cp server/bin/Release/net10.0/BlackHawk-ExtraSpecialSlots.Server.dll package/SPT_Runtime/user/mods/ExtraSpecialSlots/
+          cp README.md package/README.md
+          cd package
+          zip -r ../Extra-Special-Slots-v2.0.0-spt-5.0.1.zip .
+
+      - name: Upload compiled package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Extra-Special-Slots-v2.0.0-spt-5.0.1
+          path: Extra-Special-Slots-v2.0.0-spt-5.0.1.zip
+          if-no-files-found: error
