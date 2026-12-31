@@ -19,6 +19,7 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
     private bool _addedReserve;
     private float _oldMinHeight = -1f;
     private float _requiredHeight;
+    private bool _lastOptionalRowVisible;
 
     private readonly List<SlotView> _views = new List<SlotView>();
     private SearchableSlotView? _pocketsView;
@@ -62,6 +63,7 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
         }
 
         EnsureParentReservation();
+        _lastOptionalRowVisible = ShouldShowOptionalRow();
     }
 
     internal void LogBindings()
@@ -107,7 +109,16 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
             return;
         }
 
-        Apply();
+        var optionalRowVisible = ShouldShowOptionalRow();
+        if (optionalRowVisible != _lastOptionalRowVisible)
+        {
+            _lastOptionalRowVisible = optionalRowVisible;
+            Apply();
+            if (_panel != null)
+            {
+                LayoutRebuilder.MarkLayoutForRebuild(_panel);
+            }
+        }
         ReserveParentHeight();
     }
 
