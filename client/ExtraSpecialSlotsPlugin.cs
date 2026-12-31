@@ -1,12 +1,11 @@
 using System;
-using System.Linq;
-using System.Reflection;
+using System.Collections.Generic;
 using BepInEx;
-using BepInEx.Logging;
 using BepInEx.Bootstrap;
-using EFT.InventoryLogic;
+using BepInEx.Unity.IL2CPP;
 using EFT.UI.DragAndDrop;
 using HarmonyLib;
+using Il2CppInterop.Runtime.Injection;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -14,114 +13,140 @@ namespace BlackHawk.ExtraSpecialSlots.Client;
 
 [BepInPlugin(Guid, Name, Version)]
 [BepInDependency("com.fika.headless", BepInDependency.DependencyFlags.SoftDependency)]
-public sealed class ExtraSpecialSlotsPlugin : BaseUnityPlugin
+public sealed class ExtraSpecialSlotsPlugin : BasePlugin
 {
     public const string Guid = "blackhawk.extraspecialslots.client";
     public const string Name = "ExtraSpecialSlots";
-    public const string Version = "1.2.0";
+    public const string Version = "2.0.0";
 
-    internal static ManualLogSource Log = null!;
-    private static ExtraSpecialSlotsPlugin? _instance;
-
-    // Official Fika Headless BepInEx plugin GUID.
-    // Fika Headless itself registers as: [BepInPlugin("com.fika.headless", ...)].
     private const string FikaHeadlessGuid = "com.fika.headless";
 
-    private void Awake()
-    {
-        Log = Logger;
-        _instance = this;
+    internal static ConfigEntry<bool> ShowAdditionalRow = null!;
 
-        // Headless safety guard: the client DLL may be present by mistake on a
-        // Fika Headless install. Detect Fika Headless through BepInEx's plugin
-        // registry and become completely inert before installing any UI patch.
+    public override void Load()
+    {
+        ShowAdditionalRow = Config.Bind(
+            "Layout",
+            "ShowAdditionalRow",
+            false,
+            "Show the optional third row (SpecialSlot7-9). The row also stays visible automatically while it contains items.");
+
         if (Chainloader.PluginInfos.ContainsKey(FikaHeadlessGuid))
         {
-            Log.LogInfo($"{Name} {Version}: Fika Headless detected; client/UI plugin disabled. Server-side ExtraSpecialSlots remains unaffected.");
-            enabled = false;
+            Log.LogInfo($"{Name} {Version}: Fika Headless detected; client UI patches skipped.");
             return;
         }
 
         try
         {
+            ClassInjector.RegisterTypeInIl2Cpp<SpecialSlotsLayout>();
+
+            var target = AccessTools.Method(typeof(SearchableSlotView), nameof(SearchableSlotView.CreateSlots));
+            if (target == null)
+            {
+                Log.LogError($"{Name}: SearchableSlotView.CreateSlots was not found; leaving the native UI unchanged.");
+                return;
+            }
+
             var harmony = new Harmony(Guid);
-            harmony.CreateClassProcessor(typeof(CreateSlotsPatch)).Patch();
-            Log.LogInfo($"{Name} {Version}: native-slot layout enabled.");
+            harmony.Patch(
+                target,
+                postfix: new HarmonyMethod(typeof(ExtraSpecialSlotsPlugin), nameof(CreateSlotsPostfix)));
+
+            Log.LogInfo($"{Name} {Version}: SPT 5.0.1 IL2CPP inventory patch installed.");
         }
         catch (Exception e)
         {
-            Log.LogError($"{Name}: failed to install Special Slots UI patch: {e}");
+            Log.LogError($"{Name}: failed to install the Special Slots UI patch: {e}");
         }
     }
 
-    private static readonly FieldInfo? SpecialSlotPanelField =
-        AccessTools.Field(typeof(SearchableSlotView), "_specSlotsPanel");
-
-    private static readonly FieldInfo? SpecialSlotTemplateField =
-        AccessTools.Field(typeof(SearchableSlotView), "_specSlotTemplate");
-
-    private static bool HasSixSpecialSlots(Item item)
+    private static void CreateSlotsPostfix(SearchableSlotView __instance)
     {
-        return item is CompoundItem compound &&
-               compound.Slots.Count(slot =>
-                   slot != null &&
-                   slot.Name?.StartsWith("SpecialSlot", StringComparison.OrdinalIgnoreCase) == true) >= 6;
-    }
-
-    // Keep the native layout component alive. Destroying/replacing it required
-    // delayed sizing in 1.1.0; this layout supplies bounds synchronously instead.
-    private static void ArrangeAsGrid(RectTransform panel, SlotView template, Slot[] slots)
-    {
-        if (_instance == null || !_instance.isActiveAndEnabled) return;
-        var layout = panel.GetComponent<SpecialSlotsLayout>();
-        if (layout == null)
+        try
         {
-            var horizontal = panel.GetComponent<HorizontalLayoutGroup>();
-            var padding = horizontal != null ? horizontal.padding : new RectOffset();
-            var spacing = horizontal != null ? horizontal.spacing : 0f;
-            if (horizontal != null) horizontal.enabled = false;
-            layout = panel.gameObject.AddComponent<SpecialSlotsLayout>();
-            layout.Initialize(padding, spacing);
-        }
-        layout.Bind(template, slots);
-        layout.Apply();
-        layout.LogBindings();
-        LayoutRebuilder.MarkLayoutForRebuild(panel);
-    }
-
-    [HarmonyPatch(typeof(SearchableSlotView), "CreateSlots")]
-    private static class CreateSlotsPatch
-    {
-        [HarmonyPostfix]
-        private static void Postfix(SearchableSlotView __instance, Item __0)
-        {
-            try
+            if (__instance == null || __instance.Slot == null ||
+                !string.Equals(__instance.Slot.ID, "Pockets", StringComparison.OrdinalIgnoreCase))
             {
-                if (!HasSixSpecialSlots(__0))
-                    return;
+                return;
+            }
 
-                var panel = SpecialSlotPanelField?.GetValue(__instance) as RectTransform;
-                if (panel == null)
+            var panel = __instance._specSlotsPanel;
+            var template = __instance._specSlotTemplate;
+            if (panel == null || template == null)
+            {
+                Log.LogWarning("ExtraSpecialSlots: the special-slot panel/template is unavailable.");
+                return;
+            }
+
+            var views = new List<SlotView>();
+            for (var i = 0; i < panel.childCount; i++)
+            {
+                var child = panel.GetChild(i);
+                var view = child.GetComponent<SlotView>();
+                if (view == null || view == template || view.Slot == null)
                 {
-                    Log.LogWarning("ExtraSpecialSlots: SearchableSlotView._specSlotsPanel was not found.");
-                    return;
+                    continue;
                 }
 
-                var template = SpecialSlotTemplateField?.GetValue(__instance) as SlotView;
-                if (template == null)
+                var slotId = view.Slot.ID;
+                if (slotId.StartsWith("SpecialSlot", StringComparison.OrdinalIgnoreCase) &&
+                    TryGetSlotNumber(slotId, out _))
                 {
-                    Log.LogWarning("ExtraSpecialSlots: special slot template unavailable; leaving native layout intact.");
-                    return;
+                    views.Add(view);
                 }
-                var slots = ((CompoundItem)__0).Slots.Where(slot => slot != null &&
-                    slot.Name?.StartsWith("SpecialSlot", StringComparison.OrdinalIgnoreCase) == true).ToArray();
-                ArrangeAsGrid(panel, template, slots);
             }
-            catch (Exception e)
+
+            views.Sort((left, right) =>
             {
-                // An optional UI layout must never abort EFT screen initialization.
-                Log.LogError($"ExtraSpecialSlots: failed to schedule special slots layout: {e}");
+                TryGetSlotNumber(left.Slot.ID, out var leftNumber);
+                TryGetSlotNumber(right.Slot.ID, out var rightNumber);
+                return leftNumber.CompareTo(rightNumber);
+            });
+
+            // SPT 5.0 includes SpecialSlot1-4 natively; slot 4 is the camera.
+            // This mod supplies SpecialSlot5-6 and optional SpecialSlot7-9.
+            if (views.Count < 6)
+            {
+                Log.LogWarning($"ExtraSpecialSlots: found {views.Count} special-slot views; expected at least 6. The native layout was left unchanged.");
+                return;
             }
+
+            var layout = panel.GetComponent<SpecialSlotsLayout>();
+            if (layout == null)
+            {
+                var horizontal = panel.GetComponent<HorizontalLayoutGroup>();
+                var padding = horizontal != null ? horizontal.padding : new RectOffset();
+                var spacing = horizontal != null ? horizontal.spacing : 0f;
+
+                if (horizontal != null)
+                {
+                    horizontal.enabled = false;
+                }
+
+                layout = panel.gameObject.AddComponent<SpecialSlotsLayout>();
+                layout.Initialize(padding, spacing);
+            }
+
+            layout.Bind(__instance, template, views.ToArray());
+            layout.Apply();
+            layout.LogBindings();
+            LayoutRebuilder.MarkLayoutForRebuild(panel);
+
+            Log.LogInfo($"ExtraSpecialSlots: arranged {views.Count} special-slot views; optional row visible = {layout.OptionalRowVisible}.");
         }
+        catch (Exception e)
+        {
+            // A cosmetic inventory patch must never prevent the inventory screen opening.
+            Log.LogError($"ExtraSpecialSlots: failed to arrange the special-slot panel: {e}");
+        }
+    }
+
+    private static bool TryGetSlotNumber(string slotId, out int number)
+    {
+        number = 0;
+        const string prefix = "SpecialSlot";
+        return slotId.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
+               int.TryParse(slotId.Substring(prefix.Length), out number);
     }
 }
