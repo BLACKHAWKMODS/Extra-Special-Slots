@@ -1,31 +1,52 @@
-# ExtraSpecialSlots v1.2.0 — SPT 4.1.7
+# ExtraSpecialSlots v2.0.0 — SPT 5.0.1
 
-Adds Special Slots 4–6 while keeping vanilla/SVM behavior and compatibility with TSC, SpecialSlots, and Fika.
+Adds two special slots to the four native SPT 5.0 pockets slots, plus an optional third row of three more slots.
 
 ## Compatibility
 
-- SPT 4.1.7 and later 4.1.x releases.
-- EFT client build `0.16.9.5.40743`.
-- The 4.1.7 client game assembly is unchanged from 4.1.6, so the existing client patch targets remain valid.
-- The server component does not use the APIs changed in the SPT 4.1.7 migration notes.
+- SPT 5.0.1
+- EFT client build `1.3.5.1.48982`
+- Unity 6 / IL2CPP
+- BepInEx 6 (BepInXDX)
+- .NET 10
 
-## Features
+This is a full client migration from the SPT 4.1 Mono/BepInEx 5 plugin. The old v1.x client DLL is not compatible with SPT 5.0.
 
-- Adds missing `SpecialSlot4`, `SpecialSlot5`, and `SpecialSlot6`.
-- Keeps Special Slots 1–3 untouched.
-- 3 × 2 Special Slots UI layout:
+## Slot layout
+
+SPT 5.0 already includes `SpecialSlot1` through `SpecialSlot4`; the fourth slot is the native camera slot. ExtraSpecialSlots does not create, rename, or change the filters of those four slots.
+
+- `SpecialSlot5` and `SpecialSlot6` are added and displayed by default.
+- `SpecialSlot7`, `SpecialSlot8`, and `SpecialSlot9` are added as backing slots for the optional third row.
+- The extra slots inherit the existing `SpecialSlot3` filter definition.
+- Native slots 1–4 and the camera slot are left untouched.
+
+Default layout:
 
 ```text
-1 2 3
-4 5 6
+1  2  3
+4  5  6
 ```
 
-- Arranges the native special-slot views by their inventory slot bindings.
-- Does not increase inventory width, preventing the extra horizontal inventory scrolling caused by a six-wide row.
-- Deep-clones vanilla/SVM slot filtering instead of sharing mutable filter lists.
-- SpecialSlots (jbs4bmx) remains responsible for its own filtering when installed.
-- Configurable TSC ownership of Special Slot 4.
-- Fika Headless safety guard: uses a soft dependency on the official Fika Headless GUID so it loads after Headless when present, then disables the client/UI plugin before installing any patches. The SPT server mod continues to run normally.
+With the optional row enabled:
+
+```text
+1  2  3
+4  5  6
+7  8  9
+```
+
+## Optional third row (F12)
+
+The client plugin registers `Layout` → `ShowAdditionalRow` in the BepInEx configuration. It is off by default. When enabled, all nine special slots are shown in a 3 × 3 layout.
+
+The option appears in the F12 Configuration Manager menu when BepInEx Configuration Manager is installed. Without that menu, edit `ShowAdditionalRow` in:
+
+`BepInEx/config/blackhawk.extraspecialslots.client.cfg`
+
+If any slot among `SpecialSlot7–9` contains an item, the third row stays visible even when the option is switched off. This prevents occupied slots from being hidden.
+
+The optional row reserves the required height on the pockets panel. The backpack section is pushed down instead of being covered by the extra row.
 
 ## Install layout
 
@@ -35,40 +56,15 @@ BepInEx\plugins\ExtraSpecialSlots\
 
 SPT_Runtime\user\mods\ExtraSpecialSlots\
     BlackHawk-ExtraSpecialSlots.Server.dll
-    config.jsonc
 ```
 
-### Fika Headless
+### Fika
 
-Do not install `BlackHawk-ExtraSpecialSlots.Client.dll` on the headless instance. Keep the SPT server mod on the backend server. If Fika's mod validation marks `blackhawk.extraspecialslots.client` as required, update that rule before removing a preexisting headless copy; otherwise Fika may reject the headless client. Install the same v1.2.0 client DLL on each normal playing client.
-
-If the client DLL is present on headless by mistake, its soft dependency on `com.fika.headless` loads the headless plugin first. ExtraSpecialSlots then detects it in BepInEx `Chainloader.PluginInfos` and disables its UI patches. Fika can still detect and validate the DLL's hash, so leaving an older client DLL on headless is not a reliable way to avoid version conflicts.
-
-## Slot 4 config
-
-`SPT_Runtime\user\mods\ExtraSpecialSlots\config.jsonc`:
-
-```jsonc
-{
-  "SpecialSlot4Owner": "ExtraSpecialSlots"
-}
-```
-
-Allowed values: `ExtraSpecialSlots` or `TSC`.
-
-- `ExtraSpecialSlots`: Slot 4 follows the same vanilla/SVM filtering behavior as the other ExtraSpecialSlots slots.
-- `TSC`: when TSC is installed, ExtraSpecialSlots leaves Slot 4 to TSC.
-- If TSC is not installed, ExtraSpecialSlots controls Slot 4 automatically.
-
-## SpecialSlots (jbs4bmx)
-
-When SpecialSlots is installed, ExtraSpecialSlots makes sure the extra slots exist but does not try to override SpecialSlots filtering. SpecialSlots can apply its own configured filtering to the special slots.
+Install the client DLL on normal playing clients only. Keep the server DLL on the SPT backend. Do not install the client DLL on the Fika Headless instance. If the client plugin is accidentally loaded on a process with the official `com.fika.headless` GUID, it skips the UI patch.
 
 ## Building
 
-Requires the .NET 10 SDK.
-
-The repository includes a root `nuget.config` for the official SP-Tushonka package feed and nuget.org. The client project uses reference-only NuGet packages, so you do not need to point it at a local SPT installation or commit game assemblies.
+Requires the .NET 10 SDK. The root `nuget.config` maps BepInEx, IL2CPP, Unity and SPT packages to the SP-Tushonka feed.
 
 Build the client:
 
@@ -77,19 +73,18 @@ dotnet restore .\client\ExtraSpecialSlots.Client.csproj
 dotnet build .\client\ExtraSpecialSlots.Client.csproj -c Release --no-restore
 ```
 
-Build the backend server mod:
+Build the server:
 
 ```powershell
 dotnet restore .\server\ExtraSpecialSlots.csproj
 dotnet build .\server\ExtraSpecialSlots.csproj -c Release --no-restore
 ```
 
-The client and server DLLs appear in their respective `bin\Release` folders. Install the server DLL only on the SPT backend server. The headless PC does not need the client UI DLL.
+The projects use reference-only NuGet packages; game DLLs and BepInEx runtime files are not copied into the release.
 
-For a quick client build on Windows, run `build-client.bat` from the repository root.
+## Upgrade notes
 
-## Previous fixes
-
-v1.1.0 fixed the map transit transfer screen freezing when it opens. Inventory transfers to the hideout stash during transit are separate and should be tested with Fika Strict Inventory Sync enabled.
-
-v1.1.1 fixed disappearing item icons after reopening Character, the missing first slot, and backpack overlap. It also kept the transit screen fix.
+- Remove the old v1.x client DLL before installing v2.0.0.
+- Replace the old server DLL with the v2.0.0 server DLL.
+- The old server `config.jsonc` / `SpecialSlot4Owner` setting is no longer used. SPT 5.0 owns `SpecialSlot4` as its camera slot, and this mod leaves it alone.
+- Existing items in `SpecialSlot4` are not moved or modified.
