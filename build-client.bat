@@ -9,5 +9,5 @@ if errorlevel 1 (
   exit /b 1
 )
 
-echo Built: client\bin\Release\netstandard2.1\BlackHawk-ExtraSpecialSlots.Client.dll
+echo Built: client\bin\Release\net10.0\BlackHawk-ExtraSpecialSlots.Client.dll
 pause
