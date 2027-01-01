@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using EFT.InventoryLogic;
 using EFT.UI.DragAndDrop;
 using UnityEngine;
@@ -7,9 +8,8 @@ using UnityEngine.UI;
 
 namespace BlackHawk.ExtraSpecialSlots.Client;
 
-// Lays out the game's native SlotView objects. When the third row is shown,
-// a LayoutElement reservation expands the pockets area so the backpack moves
-// down rather than being covered by the extra row.
+// Lays out the slot views by matching them to the real inventory Slot objects.
+// The bound slot list, not the current child count, determines each cell position.
 public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutElement
 {
     private RectOffset _padding = new RectOffset();
@@ -19,9 +19,10 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
     private bool _addedReserve;
     private float _oldMinHeight = -1f;
     private float _requiredHeight;
-    private bool _lastOptionalRowVisible;
 
-    private readonly List<SlotView> _views = new List<SlotView>();
+    private readonly List<RectTransform?> _slotViews = new List<RectTransform?>();
+    private Slot[] _boundSlots = Array.Empty<Slot>();
+    private SlotView? _template;
     private SearchableSlotView? _pocketsView;
     private RectTransform? _panel;
     private LayoutElement? _reserve;
@@ -48,32 +49,32 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
         EnsureParentReservation();
     }
 
-    internal void Bind(SearchableSlotView pockets, SlotView template, SlotView[] views)
+    internal void Bind(SearchableSlotView pockets, SlotView template, Slot[] slots)
     {
         _pocketsView = pockets;
         _panel = transform as RectTransform;
-        _views.Clear();
-
-        foreach (var view in views)
-        {
-            if (view != null && view != template)
-            {
-                _views.Add(view);
-            }
-        }
-
+        _template = template;
+        _boundSlots = slots ?? Array.Empty<Slot>();
+        RebuildSlotBindings();
         EnsureParentReservation();
-        _lastOptionalRowVisible = ShouldShowOptionalRow();
     }
 
     internal void LogBindings()
     {
-        ExtraSpecialSlotsPlugin.LogSource.LogInfo(
-            $"Special-slot layout bound {_views.Count} views; optional row visible = {ShouldShowOptionalRow()}.");
+        var found = _slotViews.Count(view => view != null);
+        var missing = _slotViews
+            .Select((view, index) => new { view, index })
+            .Where(x => x.view == null)
+            .Select(x => _boundSlots[x.index].Name ?? _boundSlots[x.index].ID)
+            .ToArray();
 
-        if (_views.Count < 6)
+        ExtraSpecialSlotsPlugin.LogSource.LogInfo(
+            $"Special-slot layout bound {found}/{_boundSlots.Length} views; optional row visible = {ShouldShowOptionalRow()}.");
+
+        if (missing.Length > 0)
         {
-            ExtraSpecialSlotsPlugin.LogSource.LogWarning("Special-slot layout has fewer than six views.");
+            ExtraSpecialSlotsPlugin.LogSource.LogWarning(
+                "ExtraSpecialSlots: UI views missing for slot(s): " + string.Join(", ", missing) + ".");
         }
     }
 
@@ -98,6 +99,7 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
     {
         if (_ready && _panel != null)
         {
+            RebuildSlotBindings();
             LayoutRebuilder.MarkLayoutForRebuild(_panel);
         }
     }
@@ -109,16 +111,18 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
             return;
         }
 
-        var optionalRowVisible = ShouldShowOptionalRow();
-        if (optionalRowVisible != _lastOptionalRowVisible)
+        var visible = ShouldShowOptionalRow();
+        var desiredCount = VisibleSlotCount();
+        var expectedHeight = CalculateRequiredHeight(desiredCount);
+        if (Mathf.Abs(expectedHeight - _requiredHeight) > 1f)
         {
-            _lastOptionalRowVisible = optionalRowVisible;
             Apply();
             if (_panel != null)
             {
                 LayoutRebuilder.MarkLayoutForRebuild(_panel);
             }
         }
+
         ReserveParentHeight();
     }
 
@@ -130,11 +134,15 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
             return true;
         }
 
-        // Never hide an occupied slot if the option is switched off mid-session.
-        for (var i = 6; i < _views.Count; i++)
+        // Do not hide an occupied optional slot when the setting is switched off.
+        foreach (var slot in _boundSlots)
         {
-            var slot = _views[i]?.Slot;
-            if (slot != null && slot.ContainedItem != null)
+            if (slot == null || !TryGetSlotNumber(slot.Name, out var number) || number < 7 || number > 9)
+            {
+                continue;
+            }
+
+            if (slot.ContainedItem != null)
             {
                 return true;
             }
@@ -145,12 +153,28 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
 
     private int VisibleSlotCount()
     {
-        if (_views.Count <= 6 || !ShouldShowOptionalRow())
+        if (_boundSlots.Length <= 6 || !ShouldShowOptionalRow())
         {
-            return Math.Min(6, _views.Count);
+            return Math.Min(6, _boundSlots.Length);
         }
 
-        return _views.Count;
+        return _boundSlots.Length;
+    }
+
+    private static bool TryGetSlotNumber(string? name, out int number)
+    {
+        number = 0;
+        const string prefix = "SpecialSlot";
+        return !string.IsNullOrEmpty(name) &&
+               name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
+               int.TryParse(name.Substring(prefix.Length), out number);
+    }
+
+    private float CalculateRequiredHeight(int visibleCount)
+    {
+        var cell = ItemViewFactory.GetCellPixelSize(new IntVec2(1, 1));
+        var rows = Math.Max(1, (visibleCount + 2) / 3);
+        return _padding.vertical + rows * cell.Y + Math.Max(0, rows - 1) * _spacing;
     }
 
     private void Measure()
@@ -160,10 +184,71 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
             return;
         }
 
-        var cell = ItemViewFactory.GetCellPixelSize(new IntVec2(1, 1));
-        var visibleCount = VisibleSlotCount();
-        var rows = Math.Max(1, (visibleCount + 2) / 3);
-        _requiredHeight = _padding.vertical + rows * cell.Y + Math.Max(0, rows - 1) * _spacing;
+        _requiredHeight = CalculateRequiredHeight(VisibleSlotCount());
+        if (_slotViews.Count != _boundSlots.Length)
+        {
+            RebuildSlotBindings();
+        }
+    }
+
+    private void RebuildSlotBindings()
+    {
+        if (_panel == null)
+        {
+            return;
+        }
+
+        _slotViews.Clear();
+        var claimed = new HashSet<int>();
+
+        foreach (var boundSlot in _boundSlots)
+        {
+            RectTransform? match = null;
+
+            for (var i = 0; i < _panel.childCount; i++)
+            {
+                var child = _panel.GetChild(i);
+                if (claimed.Contains(i))
+                {
+                    continue;
+                }
+
+                var view = child.GetComponent<SlotView>();
+                if (view == null || view == _template || view.Slot == null)
+                {
+                    continue;
+                }
+
+                if (!SameSlot(view.Slot, boundSlot))
+                {
+                    continue;
+                }
+
+                match = child as RectTransform;
+                claimed.Add(i);
+                break;
+            }
+
+            // Retain a blank cell for an unmapped slot instead of shifting all later slots.
+            _slotViews.Add(match);
+        }
+    }
+
+    private static bool SameSlot(Slot left, Slot right)
+    {
+        if (ReferenceEquals(left, right))
+        {
+            return true;
+        }
+
+        if (!string.IsNullOrEmpty(left.Name) &&
+            string.Equals(left.Name, right.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return !string.IsNullOrEmpty(left.ID) &&
+               string.Equals(left.ID, right.ID, StringComparison.OrdinalIgnoreCase);
     }
 
     private void EnsureParentReservation()
@@ -205,36 +290,30 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
             var visibleCount = VisibleSlotCount();
             Measure();
 
-            for (var i = 0; i < _views.Count; i++)
+            for (var i = 0; i < _slotViews.Count; i++)
             {
-                var view = _views[i];
-                if (view == null)
+                var rect = _slotViews[i];
+                if (rect == null)
                 {
                     continue;
                 }
 
-                var visible = i < visibleCount;
-                if (view.gameObject.activeSelf != visible)
+                var show = i < visibleCount;
+                if (rect.gameObject.activeSelf != show)
                 {
-                    view.gameObject.SetActive(visible);
+                    rect.gameObject.SetActive(show);
                 }
 
-                if (!visible)
-                {
-                    continue;
-                }
-
-                var slotRect = view.transform as RectTransform;
-                if (slotRect == null)
+                if (!show)
                 {
                     continue;
                 }
 
-                slotRect.anchorMin = slotRect.anchorMax = new Vector2(0f, 1f);
-                slotRect.sizeDelta = new Vector2(cell.X, cell.Y);
-                slotRect.anchoredPosition = new Vector2(
-                    _padding.left + (i % 3) * (cell.X + _spacing) + slotRect.pivot.x * cell.X,
-                    -_padding.top - (i / 3) * (cell.Y + _spacing) - (1f - slotRect.pivot.y) * cell.Y);
+                rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+                rect.sizeDelta = new Vector2(cell.X, cell.Y);
+                rect.anchoredPosition = new Vector2(
+                    _padding.left + (i % 3) * (cell.X + _spacing) + rect.pivot.x * cell.X,
+                    -_padding.top - (i / 3) * (cell.Y + _spacing) - (1f - rect.pivot.y) * cell.Y);
             }
 
             _panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, _requiredHeight);
@@ -243,7 +322,6 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
         catch (Exception ex)
         {
             ExtraSpecialSlotsPlugin.LogSource.LogError("Special-slot layout failed: " + ex);
-            // Do not repeatedly run a failed cosmetic layout.
             enabled = false;
         }
         finally
@@ -265,9 +343,6 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
             var panelBottom = root.InverseTransformPoint(
                 _panel.TransformPoint(new Vector3(_panel.rect.xMin, _panel.rect.yMin, 0f))).y;
 
-            // Reserve enough height for the entire special-slot panel, including
-            // the optional third row. This is measured in the parent coordinate
-            // system, not estimated from screen pixels.
             var needed = Math.Max(0f, root.rect.yMax - panelBottom);
             var target = needed > 0f ? Math.Max(_oldMinHeight, needed) : _oldMinHeight;
 
