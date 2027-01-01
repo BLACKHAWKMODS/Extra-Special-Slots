@@ -5,7 +5,9 @@ using BepInEx.Configuration;
 using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
 using System.Reflection;
+using EFT.InventoryLogic;
 using EFT.UI.DragAndDrop;
+using Diz.LanguageExtensions;
 using HarmonyLib;
 using SPTushonka.Reflection.Patching;
 using Il2CppInterop.Runtime.Injection;
@@ -27,6 +29,7 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
 
     internal static ManualLogSource LogSource = null!;
     internal static ConfigEntry<bool> ShowAdditionalRow = null!;
+    internal static ConfigEntry<bool> AllowCameraSlot = null!;
 
     public override void Load()
     {
@@ -36,6 +39,12 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
             "ShowAdditionalRow",
             false,
             "Show the optional third row (SpecialSlot7-9). The row also stays visible automatically while it contains items.");
+
+        AllowCameraSlot = Config.Bind(
+            "Special Slots",
+            "AllowCameraSlot",
+            false,
+            "Allow items in TSC's Camera/Uplink slot (SpecialSlot4). Disabled by default.");
 
         if (IL2CPPChainloader.Instance.Plugins.ContainsKey(FikaHeadlessGuid))
         {
@@ -47,6 +56,7 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
         {
             ClassInjector.RegisterTypeInIl2Cpp<SpecialSlotsLayout>();
 
+            new CameraSlotAvailabilityPatch().Enable();
             new SpecialSlotsCreateSlotsPatch().Enable();
             ModulePatch.Summarise(Name);
 
@@ -166,5 +176,48 @@ public sealed class SpecialSlotsCreateSlotsPatch : ModulePatch
     public static void Postfix(SearchableSlotView __instance)
     {
         ExtraSpecialSlotsPlugin.CreateSlotsPostfix(__instance);
+    }
+}
+
+internal sealed class CameraSlotAvailabilityPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(
+            typeof(Slot),
+            nameof(Slot.CheckConditions),
+            new[] { typeof(Item), typeof(bool), typeof(bool) });
+    }
+
+    [PatchPostfix]
+    private static void Postfix(
+        Slot __instance,
+        Item item,
+        bool ignoreRestrictions,
+        ref Option<bool> __result)
+    {
+        if (ExtraSpecialSlotsPlugin.AllowCameraSlot.Value ||
+            ignoreRestrictions ||
+            __instance == null ||
+            !string.Equals(__instance.ID, "SpecialSlot4", StringComparison.OrdinalIgnoreCase) ||
+            __result.Failed)
+        {
+            return;
+        }
+
+        __result = new CameraSlotDisabledError();
+    }
+}
+
+internal sealed class CameraSlotDisabledError : InventoryError
+{
+    public override string GetLocalizedDescription()
+    {
+        return "Camera slot is disabled. Enable 'AllowCameraSlot' in the F12 ExtraSpecialSlots configuration to use it.";
+    }
+
+    public override string ToString()
+    {
+        return GetLocalizedDescription();
     }
 }
