@@ -118,7 +118,7 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
                 return leftNumber.CompareTo(rightNumber);
             });
 
-            // SPT 5.0 includes SpecialSlot1-4 natively; slot 4 is the camera.
+            // SPT supplies SpecialSlot1-3; TSC can register SpecialSlot4 for Camera/Uplink.
             // This mod supplies SpecialSlot5-6 and optional SpecialSlot7-9.
             if (views.Count < 6)
             {
@@ -199,6 +199,7 @@ internal sealed class CameraSlotAvailabilityPatch : ModulePatch
         if (ExtraSpecialSlotsPlugin.AllowCameraSlot.Value ||
             ignoreRestrictions ||
             __instance == null ||
+            item == null ||
             !string.Equals(__instance.ID, "SpecialSlot4", StringComparison.OrdinalIgnoreCase) ||
             __result.Failed)
         {
