@@ -1,11 +1,10 @@
-# v2.0.2 — SPT 5.0.1 TEST BUILD
+# v2.0.3 — SPT 5.0.1 TEST BUILD
 
-### Changes
-- Removed TSC-specific support and assumptions.
-- Treats SpecialSlot4 as the vanilla Camera slot.
-- F12 `AllowCameraSlot` still defaults to false.
-- The mod only adds SpecialSlot5-9.
-- Keeps the requested SPT_Runtime and BepInEx install folder structure.
+### Fixes
+- Layout uses the real inventory slot list, not the current UI child list.
+- Native Camera slot is included even if its slot name is not `SpecialSlot4`.
+- Camera disable option identifies the Camera slot by runtime name or legacy ID.
+- Missing slot views retain their intended grid cells and are reported in one diagnostic.
 
 ### Configuration
 - `ShowAdditionalRow = false` by default.
