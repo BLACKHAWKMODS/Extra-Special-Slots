@@ -74,4 +74,4 @@ dotnet restore .\server\ExtraSpecialSlots.csproj
 dotnet build .\server\ExtraSpecialSlots.csproj -c Release --no-restore
 ```
 
-The projects use reference-only NuGet packages; game DLLs and BepInEx runtime files are not copied into the release.
+The projects use reference-only NuGet packages; game DLLs and BepInEx runtime files are not copied into the release. See [TESTING.md](TESTING.md) for the in-game test checklist.
