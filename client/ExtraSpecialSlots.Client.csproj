@@ -7,7 +7,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>BlackHawk-ExtraSpecialSlots.Client</AssemblyName>
     <RootNamespace>BlackHawk.ExtraSpecialSlots.Client</RootNamespace>
-    <Version>2.0.1</Version>
+    <Version>2.0.2</Version>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.106" IncludeAssets="compile" PrivateAssets="all" />
