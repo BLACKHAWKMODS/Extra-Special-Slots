@@ -21,9 +21,11 @@ namespace BlackHawk.ExtraSpecialSlots;
 /// - SpecialSlots: we do not replace its existing three slots or its filters.
 ///   BlackHawk-created slots deep-clone the current SpecialSlot3 definition,
 ///   including its current filters, without widening them.
-/// - Re-running is idempotent: existing SpecialSlot5-9 are detected and kept. Native SpecialSlot4 remains owned by SPT as the camera slot.
+/// - Re-running is idempotent: existing SpecialSlot5-9 are detected and kept.
+/// - The server hook runs after TSC's PostLoad+1 reconciliation, so TSC can register
+///   its SpecialSlot4 Camera/Uplink slot before this mod appends SpecialSlot5-9.
 /// </summary>
-[Injectable(TypePriority = OnLoadOrder.Preload + 1)]
+[Injectable(TypePriority = OnLoadOrder.PostLoad + 2)]
 public sealed class ExtraSpecialSlotsPreload(TemplateTable templateTable, ISptLogger<ExtraSpecialSlotsPreload> logger) : IOnLoad
 {
     private static readonly string[] CompatiblePocketsTemplateIds = ["627a4e6b255f7527fb05a0f6", "65e080be269cbd5c5005e529"];
@@ -32,14 +34,11 @@ public sealed class ExtraSpecialSlotsPreload(TemplateTable templateTable, ISptLo
 
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
-        logger.Info("[ExtraSpecialSlots] OnLoadAsync entered.");
         cancellationToken.ThrowIfCancellationRequested();
 
-        var specialSlotsInstalled = IsSpecialSlotsInstalled();
-        logger.Info("[ExtraSpecialSlots] Native SpecialSlot1-4 are preserved, including SPT 5.0's camera slot.");
-        logger.Info($"[ExtraSpecialSlots] SpecialSlots (jbs4bmx) detected = {specialSlotsInstalled}. ExtraSpecialSlots does not widen filters; SpecialSlots may apply its own configured filters later in its PostDBModLoader stage.");
-
         var processed = 0;
+        var addedTotal = 0;
+        var cameraSlotPreserved = false;
         foreach (var pocketsId in CompatiblePocketsTemplateIds)
         {
             var equipmentTemplate = FindPocketsTemplate(templateTable.Items, pocketsId);
@@ -57,7 +56,7 @@ public sealed class ExtraSpecialSlotsPreload(TemplateTable templateTable, ISptLo
             }
 
             var existingIds = slots.Cast<object>().Select(GetSlotId).Where(x => !string.IsNullOrWhiteSpace(x)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            logger.Info($"[ExtraSpecialSlots] Pockets {pocketsId}: special slots = [{string.Join(", ", existingIds.Where(x => x.StartsWith("SpecialSlot", StringComparison.OrdinalIgnoreCase)).OrderBy(x => x))}].");
+            cameraSlotPreserved |= existingIds.Contains("SpecialSlot4");
 
             var source = slots.Cast<object>().FirstOrDefault(x => string.Equals(GetSlotId(x), "SpecialSlot3", StringComparison.OrdinalIgnoreCase))
                 ?? slots.Cast<object>().FirstOrDefault(x => string.Equals(GetSlotId(x), "SpecialSlot1", StringComparison.OrdinalIgnoreCase));
@@ -71,7 +70,6 @@ public sealed class ExtraSpecialSlotsPreload(TemplateTable templateTable, ISptLo
             {
                 if (existingIds.Contains(id))
                 {
-                    logger.Info($"[ExtraSpecialSlots] Pockets {pocketsId}: {id} already exists; preserving it.");
                     continue;
                 }
                 var clone = DeepCloneSlot(source, id);
@@ -82,12 +80,12 @@ public sealed class ExtraSpecialSlotsPreload(TemplateTable templateTable, ISptLo
                 }
                 slots.Add(clone);
                 existingIds.Add(id);
-                logger.Info($"[ExtraSpecialSlots] Pockets {pocketsId}: added {id}.");
+                addedTotal++;
             }
             processed++;
         }
 
-        logger.Info($"[ExtraSpecialSlots] Preload complete. Processed {processed} Pockets template(s). Native SpecialSlot1-4 were preserved; ExtraSpecialSlots owns missing SpecialSlot5-9.");
+        logger.Info($"[ExtraSpecialSlots] Added {addedTotal} extra slot(s) (SpecialSlot5-9) across {processed} pockets template(s). TSC SpecialSlot4 preserved = {cameraSlotPreserved}.");
         return Task.CompletedTask;
     }
 
@@ -143,16 +141,6 @@ public sealed class ExtraSpecialSlotsPreload(TemplateTable templateTable, ISptLo
         return value?.ToString();
     }
 
-
-    private static bool IsSpecialSlotsInstalled()
-    {
-        return AppDomain.CurrentDomain.GetAssemblies().Any(a =>
-        {
-            var name = a.GetName().Name ?? string.Empty;
-            return name.Contains("SpecialSlots", StringComparison.OrdinalIgnoreCase)
-                && !name.Contains("ExtraSpecialSlots", StringComparison.OrdinalIgnoreCase);
-        });
-    }
 
     private static object? DeepCloneSlot(object source, string newId)
     {
