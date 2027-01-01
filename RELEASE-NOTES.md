@@ -1,16 +1,15 @@
-# v2.0.0 — SPT 5.0.1
+# v2.0.1 — SPT 5.0.1 TEST BUILD
 
-### Compatibility
-- Ported the client to Unity 6 / IL2CPP and BepInEx 6.
-- Updated server references and metadata to SPT 5.0.1.
-- Requires EFT client build `1.3.5.1.48982`.
+### Fixes
+- Server slot registration now runs after TSC's SpecialSlot4 Camera/Uplink registration.
+- Optional third row contains SpecialSlot7, SpecialSlot8 and SpecialSlot9.
+- Added F12 option `AllowCameraSlot`, default `false`.
+- Reduced server startup logging.
+- Corrected the ZIP's SPT_Runtime and BepInEx folder layout.
 
-### Slot behavior
-- Keeps the four native SPT 5.0 slots, including the camera slot.
-- Adds `SpecialSlot5–6` by default.
-- Adds `SpecialSlot7–9` as an optional third row controlled by the BepInEx F12 configuration menu.
-- Keeps the optional row visible while it contains items.
-- Reserves vertical space so the new row does not overlap the backpack.
+### Configuration
+- `ShowAdditionalRow = false` by default.
+- `AllowCameraSlot = false` by default.
 
-### Installation
-Install the client and server DLLs using the paths in README.md. For Fika, install the client DLL on player clients only and the server DLL on the backend.
+### Install
+Extract into the SPT installation root. The archive contains `SPT_Runtime/user/mods/ExtraSpecialSlots` and `BepInEx/plugins/ExtraSpecialSlots`.
