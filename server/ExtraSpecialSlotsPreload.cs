@@ -56,7 +56,7 @@ public sealed class ExtraSpecialSlotsPreload(TemplateTable templateTable, ISptLo
             }
 
             var existingIds = slots.Cast<object>().Select(GetSlotId).Where(x => !string.IsNullOrWhiteSpace(x)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            vanillaCameraSlotFound |= existingIds.Contains("SpecialSlot4");
+            vanillaCameraSlotFound |= existingIds.Any(IsCameraSlotName);
 
             var source = slots.Cast<object>().FirstOrDefault(x => string.Equals(GetSlotId(x), "SpecialSlot3", StringComparison.OrdinalIgnoreCase))
                 ?? slots.Cast<object>().FirstOrDefault(x => string.Equals(GetSlotId(x), "SpecialSlot1", StringComparison.OrdinalIgnoreCase));
@@ -85,8 +85,21 @@ public sealed class ExtraSpecialSlotsPreload(TemplateTable templateTable, ISptLo
             processed++;
         }
 
-        logger.Info($"[ExtraSpecialSlots] Added {addedTotal} slot(s) (SpecialSlot5-9) across {processed} pockets template(s). Vanilla Camera slot SpecialSlot4 found = {vanillaCameraSlotFound}.");
+        logger.Info($"[ExtraSpecialSlots] Added {addedTotal} slot(s) (SpecialSlot5-9) across {processed} pockets template(s). Vanilla Camera slot found = {vanillaCameraSlotFound}.");
         return Task.CompletedTask;
+    }
+
+    private static bool IsCameraSlotName(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        return string.Equals(value, "Camera", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, "CameraSlot", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, "SpecialSlot4", StringComparison.OrdinalIgnoreCase) ||
+               value.Contains("Camera", StringComparison.OrdinalIgnoreCase);
     }
 
     private static object? FindPocketsTemplate(object itemsTable, string pocketsTemplateId)
