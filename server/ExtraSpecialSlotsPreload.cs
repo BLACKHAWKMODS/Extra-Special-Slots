@@ -22,10 +22,10 @@ namespace BlackHawk.ExtraSpecialSlots;
 ///   BlackHawk-created slots deep-clone the current SpecialSlot3 definition,
 ///   including its current filters, without widening them.
 /// - Re-running is idempotent: existing SpecialSlot5-9 are detected and kept.
-/// - The server hook runs after TSC's PostLoad+1 reconciliation, so TSC can register
-///   its SpecialSlot4 Camera/Uplink slot before this mod appends SpecialSlot5-9.
+/// - The server hook runs after the base game has loaded its pocket templates.
+///   The vanilla SpecialSlot4 Camera slot is never created, removed, or modified.
 /// </summary>
-[Injectable(TypePriority = OnLoadOrder.PostLoad + 2)]
+[Injectable(TypePriority = OnLoadOrder.PostLoad + 1)]
 public sealed class ExtraSpecialSlotsPreload(TemplateTable templateTable, ISptLogger<ExtraSpecialSlotsPreload> logger) : IOnLoad
 {
     private static readonly string[] CompatiblePocketsTemplateIds = ["627a4e6b255f7527fb05a0f6", "65e080be269cbd5c5005e529"];
@@ -38,7 +38,7 @@ public sealed class ExtraSpecialSlotsPreload(TemplateTable templateTable, ISptLo
 
         var processed = 0;
         var addedTotal = 0;
-        var cameraSlotPreserved = false;
+        var vanillaCameraSlotFound = false;
         foreach (var pocketsId in CompatiblePocketsTemplateIds)
         {
             var equipmentTemplate = FindPocketsTemplate(templateTable.Items, pocketsId);
@@ -56,7 +56,7 @@ public sealed class ExtraSpecialSlotsPreload(TemplateTable templateTable, ISptLo
             }
 
             var existingIds = slots.Cast<object>().Select(GetSlotId).Where(x => !string.IsNullOrWhiteSpace(x)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            cameraSlotPreserved |= existingIds.Contains("SpecialSlot4");
+            vanillaCameraSlotFound |= existingIds.Contains("SpecialSlot4");
 
             var source = slots.Cast<object>().FirstOrDefault(x => string.Equals(GetSlotId(x), "SpecialSlot3", StringComparison.OrdinalIgnoreCase))
                 ?? slots.Cast<object>().FirstOrDefault(x => string.Equals(GetSlotId(x), "SpecialSlot1", StringComparison.OrdinalIgnoreCase));
@@ -85,7 +85,7 @@ public sealed class ExtraSpecialSlotsPreload(TemplateTable templateTable, ISptLo
             processed++;
         }
 
-        logger.Info($"[ExtraSpecialSlots] Added {addedTotal} extra slot(s) (SpecialSlot5-9) across {processed} pockets template(s). TSC SpecialSlot4 preserved = {cameraSlotPreserved}.");
+        logger.Info($"[ExtraSpecialSlots] Added {addedTotal} slot(s) (SpecialSlot5-9) across {processed} pockets template(s). Vanilla Camera slot SpecialSlot4 found = {vanillaCameraSlotFound}.");
         return Task.CompletedTask;
     }
 
@@ -150,7 +150,7 @@ public sealed class ExtraSpecialSlotsPreload(TemplateTable templateTable, ISptLo
 
         // Clone the nested Properties -> Filters -> Filter/ExcludedFilter graph.
         // v9 used MemberwiseClone only, which shared these mutable collections with
-        // SpecialSlot3 and could accidentally change vanilla/TSC slot filters.
+        // SpecialSlot3 and could accidentally change vanilla slot filters.
         var sourceProps = GetMember(source, "Properties", "Props", "_props", "properties", "_properties");
         if (sourceProps is not null)
         {
