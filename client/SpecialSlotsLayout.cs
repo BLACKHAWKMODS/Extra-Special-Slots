@@ -19,6 +19,7 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
     private bool _addedReserve;
     private float _oldMinHeight = -1f;
     private float _requiredHeight;
+    private int _lastVisibleCount = -1;
 
     private readonly List<RectTransform?> _slotViews = new List<RectTransform?>();
     private Slot[] _boundSlots = Array.Empty<Slot>();
@@ -57,6 +58,9 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
         _boundSlots = slots ?? Array.Empty<Slot>();
         RebuildSlotBindings();
         EnsureParentReservation();
+        _lastVisibleCount = VisibleSlotCount();
+        ExtraSpecialSlotsPlugin.LogDebug("layout.bind",
+            $"Bound {_boundSlots.Length} inventory slots; panelChildren={_panel?.childCount ?? -1}; visibleCount={_lastVisibleCount}; optionalRow={ShouldShowOptionalRow()}.");
     }
 
     internal void LogBindings()
@@ -68,13 +72,20 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
             .Select(x => _boundSlots[x.index].Name ?? _boundSlots[x.index].ID)
             .ToArray();
 
-        ExtraSpecialSlotsPlugin.LogSource.LogInfo(
-            $"Special-slot layout bound {found}/{_boundSlots.Length} views; optional row visible = {ShouldShowOptionalRow()}.");
+        var bindings = _slotViews.Select((view, index) =>
+        {
+            var slot = _boundSlots[index];
+            return $"{index}:{slot.Name}/{slot.ID}->{(view == null ? "MISSING" : view.name)}";
+        });
+
+        ExtraSpecialSlotsPlugin.LogDebug("layout.bindings",
+            $"BoundViews={found}/{_boundSlots.Length}; missing=[{string.Join(", ", missing)}]; mapping=[{string.Join(" | ", bindings)}].");
 
         if (missing.Length > 0)
         {
-            ExtraSpecialSlotsPlugin.LogSource.LogWarning(
-                "ExtraSpecialSlots: UI views missing for slot(s): " + string.Join(", ", missing) + ".");
+            ExtraSpecialSlotsPlugin.LogWarning("layout.bindings",
+                "UI views were not found for slot(s): " + string.Join(", ", missing) +
+                ". Each missing slot keeps its own empty grid cell; later slots are not compacted.");
         }
     }
 
@@ -111,11 +122,14 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
             return;
         }
 
-        var visible = ShouldShowOptionalRow();
         var desiredCount = VisibleSlotCount();
+        var optionalRowVisible = ShouldShowOptionalRow();
         var expectedHeight = CalculateRequiredHeight(desiredCount);
-        if (Mathf.Abs(expectedHeight - _requiredHeight) > 1f)
+        if (desiredCount != _lastVisibleCount || Mathf.Abs(expectedHeight - _requiredHeight) > 1f)
         {
+            ExtraSpecialSlotsPlugin.LogDebug("layout.option",
+                $"Optional row visibility/count changed. VisibleSlots={desiredCount}; optionalRow={optionalRowVisible}; requiredHeight={expectedHeight:0.0}.");
+            _lastVisibleCount = desiredCount;
             Apply();
             if (_panel != null)
             {
@@ -201,9 +215,11 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
         _slotViews.Clear();
         var claimed = new HashSet<int>();
 
+        var bindingResults = new List<string>();
         foreach (var boundSlot in _boundSlots)
         {
             RectTransform? match = null;
+            var matchedChildIndex = -1;
 
             for (var i = 0; i < _panel.childCount; i++)
             {
@@ -225,13 +241,18 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
                 }
 
                 match = child as RectTransform;
+                matchedChildIndex = i;
                 claimed.Add(i);
                 break;
             }
 
             // Retain a blank cell for an unmapped slot instead of shifting all later slots.
             _slotViews.Add(match);
+            bindingResults.Add($"{boundSlot.Name}/{boundSlot.ID}->{(match == null ? "MISSING" : $"child[{matchedChildIndex}] '{match.name}'")}");
         }
+
+        ExtraSpecialSlotsPlugin.LogDebug("layout.bind.scan",
+            $"panelChildren={_panel.childCount}; slots={_boundSlots.Length}; claimedViews={claimed.Count}; bindings=[{string.Join(" | ", bindingResults)}].");
     }
 
     private static bool SameSlot(Slot left, Slot right)
@@ -318,10 +339,12 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
 
             _panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, _requiredHeight);
             ReserveParentHeight();
+            ExtraSpecialSlotsPlugin.LogDebug("layout.apply",
+                $"Applied {visibleCount}/{_boundSlots.Length} slot cells; cell={cell.X}x{cell.Y}; panelSize={_panel.rect.width:0.0}x{_panel.rect.height:0.0}.");
         }
         catch (Exception ex)
         {
-            ExtraSpecialSlotsPlugin.LogSource.LogError("Special-slot layout failed: " + ex);
+            ExtraSpecialSlotsPlugin.LogError("layout.apply", "Exception while arranging slot views.", ex);
             enabled = false;
         }
         finally
@@ -348,13 +371,16 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
 
             if (Mathf.Abs(_reserve.minHeight - target) > 1f)
             {
+                var previous = _reserve.minHeight;
                 _reserve.minHeight = target;
+                ExtraSpecialSlotsPlugin.LogDebug("layout.backpack-reserve",
+                    $"Pockets minHeight changed {previous:0.0} -> {target:0.0}; required={needed:0.0}; previousBase={_oldMinHeight:0.0}.");
                 LayoutRebuilder.MarkLayoutForRebuild(root);
             }
         }
         catch (Exception ex)
         {
-            ExtraSpecialSlotsPlugin.LogSource.LogWarning("Could not reserve backpack spacing: " + ex.Message);
+            ExtraSpecialSlotsPlugin.LogWarning("layout.backpack-reserve", "Could not reserve backpack spacing: " + ex);
         }
     }
 
@@ -368,10 +394,12 @@ public sealed class SpecialSlotsLayout : MonoBehaviour, ILayoutGroup, ILayoutEle
         if (_addedReserve)
         {
             UnityEngine.Object.Destroy(_reserve);
+            ExtraSpecialSlotsPlugin.LogDebug("layout.cleanup", "Removed the temporary pockets LayoutElement reservation.");
         }
         else
         {
             _reserve.minHeight = _oldMinHeight;
+            ExtraSpecialSlotsPlugin.LogDebug("layout.cleanup", $"Restored existing pockets LayoutElement minHeight to {_oldMinHeight:0.0}.");
         }
     }
 }
