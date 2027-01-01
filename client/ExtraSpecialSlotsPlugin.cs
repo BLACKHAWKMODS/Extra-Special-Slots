@@ -34,8 +34,6 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
     internal static ConfigEntry<bool> AllowCameraSlot = null!;
     internal static ConfigEntry<bool> EnableVerboseLogging = null!;
 
-    private static bool _cameraBlockLogged;
-
     public override void Load()
     {
         LogSource = Log;
@@ -63,7 +61,6 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
 
         AllowCameraSlot.SettingChanged += (_, _) =>
         {
-            _cameraBlockLogged = false;
             LogInfo("config.camera", $"AllowCameraSlot changed to {AllowCameraSlot.Value}.");
         };
 
@@ -85,7 +82,8 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
         try
         {
             ClassInjector.RegisterTypeInIl2Cpp<SpecialSlotsLayout>();
-            LogInfo("bootstrap.injector", "SpecialSlotsLayout registered with Il2CppInterop.");
+            ClassInjector.RegisterTypeInIl2Cpp<CameraSlotDisabledError>();
+            LogInfo("bootstrap.injector", "SpecialSlotsLayout and CameraSlotDisabledError registered with Il2CppInterop.");
         }
         catch (Exception ex)
         {
@@ -344,6 +342,17 @@ internal sealed class CameraSlotAvailabilityPatch : ModulePatch
 
 internal sealed class CameraSlotDisabledError : InventoryError
 {
+    public CameraSlotDisabledError(IntPtr pointer) : base(pointer)
+    {
+    }
+
+    public CameraSlotDisabledError()
+        : base(ClassInjector.DerivedConstructorPointer<CameraSlotDisabledError>())
+    {
+        ClassInjector.DerivedConstructorBody(this);
+        ClassInjector.InvokeBaseConstructor<InventoryError>(this);
+    }
+
     public override string GetLocalizedDescription()
     {
         return "The vanilla Camera slot is disabled. Enable 'AllowCameraSlot' in the F12 ExtraSpecialSlots configuration to use it.";
