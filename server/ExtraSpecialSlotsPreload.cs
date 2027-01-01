@@ -41,6 +41,13 @@ public sealed class ExtraSpecialSlotsPreload(
         cancellationToken.ThrowIfCancellationRequested();
 
         var runId = Guid.NewGuid().ToString("N")[..8];
+        if (templateTable.Items is null)
+        {
+            logger.Error($"[ESS][SERVER][startup] run={runId}; TemplateTable.Items is null. No extra slots were added.");
+            return Task.CompletedTask;
+        }
+
+        var itemsTable = templateTable.Items;
         var processed = 0;
         var addedTotal = 0;
         var failedTotal = 0;
@@ -54,8 +61,8 @@ public sealed class ExtraSpecialSlotsPreload(
 
             try
             {
-                DebugLog("template.lookup", $"run={runId}; templateId={pocketsId}; itemsTableType={templateTable.Items?.GetType().FullName ?? "<null>"}.");
-                var equipmentTemplate = FindPocketsTemplate(templateTable.Items, pocketsId);
+                DebugLog("template.lookup", $"run={runId}; templateId={pocketsId}; itemsTableType={itemsTable.GetType().FullName}.");
+                var equipmentTemplate = FindPocketsTemplate(itemsTable, pocketsId);
                 if (equipmentTemplate is null)
                 {
                     failedTotal++;
@@ -150,10 +157,8 @@ public sealed class ExtraSpecialSlotsPreload(
 
     private void DebugLog(string phase, string message)
     {
-        if (logger.IsLogEnabled(LogLevel.Debug))
-        {
-            logger.Debug($"[ESS][SERVER][{phase}] {message}");
-        }
+        // SPT's logger dispatcher applies sptLogger.json level and filter settings.
+        logger.Debug($"[ESS][SERVER][{phase}] {message}");
     }
 
     private static bool IsCameraSlotName(string? value)
