@@ -13,8 +13,8 @@ public sealed record ModMetadata : IModMetadata
     public SemanticVersioning.Range SptVersion { get; init; } = new(">=5.0.1 <5.1.0");
     public string License { get; init; } = "MIT";
     public string? Url { get; init; } = null;
-    public List<string> Contributors { get; init; } = new();
-    public List<string> Incompatibilities { get; init; } = new();
-    public Dictionary<string, SemanticVersioning.Range> ModDependencies { get; init; } = new();
+    public List<string>? Contributors { get; init; } = new();
+    public List<string>? Incompatibilities { get; init; } = new();
+    public Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; } = new();
     public bool HasPrepatcher { get; init; } = false;
 }
