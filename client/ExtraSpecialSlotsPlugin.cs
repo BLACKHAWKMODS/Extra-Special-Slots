@@ -44,7 +44,7 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
             "Special Slots",
             "AllowCameraSlot",
             false,
-            "Allow items in TSC's Camera/Uplink slot (SpecialSlot4). Disabled by default.");
+            "Allow use of the vanilla Camera slot (SpecialSlot4). Disabled by default.");
 
         if (IL2CPPChainloader.Instance.Plugins.ContainsKey(FikaHeadlessGuid))
         {
@@ -118,7 +118,7 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
                 return leftNumber.CompareTo(rightNumber);
             });
 
-            // SPT supplies SpecialSlot1-3; TSC can register SpecialSlot4 for Camera/Uplink.
+            // The game supplies SpecialSlot1-4, including the native Camera slot.
             // This mod supplies SpecialSlot5-6 and optional SpecialSlot7-9.
             if (views.Count < 6)
             {
@@ -214,7 +214,7 @@ internal sealed class CameraSlotDisabledError : InventoryError
 {
     public override string GetLocalizedDescription()
     {
-        return "Camera slot is disabled. Enable 'AllowCameraSlot' in the F12 ExtraSpecialSlots configuration to use it.";
+        return "The vanilla Camera slot is disabled. Enable 'AllowCameraSlot' in the F12 ExtraSpecialSlots configuration to use it.";
     }
 
     public override string ToString()
