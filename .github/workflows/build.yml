@@ -1,4 +1,4 @@
-name: Build SPT 5.0.1 v2.0.3
+name: Build SPT 5.0.1 v2.0.4
 
 on:
   push:
@@ -45,14 +45,15 @@ jobs:
           cp README.md package/README.md
           cp LICENSE package/LICENSE
           cp RELEASE-NOTES.md package/RELEASE-NOTES.md
+          cp LOGGING.md package/LOGGING.md
           cp client/bin/Release/net10.0/BlackHawk-ExtraSpecialSlots.Client.pdb package/BepInEx/plugins/ExtraSpecialSlots/ || true
           cp server/bin/Release/net10.0/BlackHawk-ExtraSpecialSlots.Server.pdb package/SPT_Runtime/user/mods/ExtraSpecialSlots/ || true
           cd package
-          zip -r ../Extra-Special-Slots-v2.0.3-spt-5.0.1.zip .
+          zip -r ../Extra-Special-Slots-v2.0.4-spt-5.0.1.zip .
 
       - name: Upload compiled package
         uses: actions/upload-artifact@v4
         with:
-          name: Extra-Special-Slots-v2.0.3-spt-5.0.1
-          path: Extra-Special-Slots-v2.0.3-spt-5.0.1.zip
+          name: Extra-Special-Slots-v2.0.4-spt-5.0.1
+          path: Extra-Special-Slots-v2.0.4-spt-5.0.1.zip
           if-no-files-found: error
