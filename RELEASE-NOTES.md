@@ -1,11 +1,11 @@
-# v2.0.1 — SPT 5.0.1 TEST BUILD
+# v2.0.2 — SPT 5.0.1 TEST BUILD
 
-### Fixes
-- Server slot registration now runs after TSC's SpecialSlot4 Camera/Uplink registration.
-- Optional third row contains SpecialSlot7, SpecialSlot8 and SpecialSlot9.
-- Added F12 option `AllowCameraSlot`, default `false`.
-- Reduced server startup logging.
-- Corrected the ZIP's SPT_Runtime and BepInEx folder layout.
+### Changes
+- Removed TSC-specific support and assumptions.
+- Treats SpecialSlot4 as the vanilla Camera slot.
+- F12 `AllowCameraSlot` still defaults to false.
+- The mod only adds SpecialSlot5-9.
+- Keeps the requested SPT_Runtime and BepInEx install folder structure.
 
 ### Configuration
 - `ShowAdditionalRow = false` by default.
