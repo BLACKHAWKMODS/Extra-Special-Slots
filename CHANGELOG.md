@@ -1,10 +1,15 @@
+# v2.0.2 — SPT 5.0.1
+
+- Removed all TSC-specific code, assumptions, and compatibility documentation.
+- Treats `SpecialSlot4` as the vanilla Camera slot supplied by the game.
+- Retained F12 `AllowCameraSlot`, default off, to block/allow normal inventory placement into vanilla `SpecialSlot4`.
+- Runs the slot-template addition after base-game pocket templates are loaded.
+- Continues to add SpecialSlot5-6 by default and SpecialSlot7-9 as the optional third row.
+
 # v2.0.1 — SPT 5.0.1
 
-- Moved server slot registration to `PostLoad + 2`, after TSC registers `SpecialSlot4`.
-- Preserved TSC's Camera/Uplink slot and restored all nine UI positions when TSC is installed.
-- Added `AllowCameraSlot` in F12 configuration; it defaults to off and blocks normal inventory placement into `SpecialSlot4`.
-- Kept the optional third row at three slots (`SpecialSlot7–9`).
-- Reduced server startup logging to one summary line, retaining warnings and errors.
+- Added the default-off Camera slot setting.
+- Reduced server startup logging to one summary line.
 - Corrected the release archive structure to `SPT_Runtime\user\mods\ExtraSpecialSlots` and `BepInEx\plugins\ExtraSpecialSlots`.
 
 # v2.0.0 — SPT 5.0.1
