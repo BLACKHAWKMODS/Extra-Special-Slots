@@ -23,7 +23,7 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
 {
     public const string Guid = "blackhawk.extraspecialslots.client";
     public const string Name = "ExtraSpecialSlots";
-    public const string Version = "2.0.0";
+    public const string Version = "2.0.1";
 
     private const string FikaHeadlessGuid = "com.fika.headless";
 
