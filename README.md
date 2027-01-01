@@ -1,6 +1,6 @@
-# ExtraSpecialSlots v2.0.2 — SPT 5.0.1
+# ExtraSpecialSlots v2.0.3 — SPT 5.0.1
 
-Adds two special slots to the four native game special slots, with an optional third row of three more slots.
+Adds two special slots to the game's native special slots, with an optional third row of three more slots.
 
 ## Compatibility
 
@@ -14,12 +14,14 @@ The client plugin requires the SPT core client module (`com.sptushonka.core`), w
 
 ## Slot layout
 
-The base game provides `SpecialSlot1–4`, including the vanilla Camera slot (`SpecialSlot4`). ExtraSpecialSlots leaves all four native slots untouched and adds:
+The base game provides the native special slots, including its Camera slot. ExtraSpecialSlots leaves native slots untouched and adds:
 
 - `SpecialSlot5` and `SpecialSlot6` — always visible.
 - `SpecialSlot7`, `SpecialSlot8`, and `SpecialSlot9` — the optional third row.
 
-The server mod waits until the base-game pocket templates are loaded, then appends the five additional slots by cloning the existing `SpecialSlot3` filter definition. It does not create, remove, replace, or change the Camera slot.
+The client lays out the actual special-slot objects from the pockets item in their original inventory order. It does not infer the slot list from UI children or assume every native slot name starts with `SpecialSlot`; this keeps the Camera slot in its correct cell.
+
+The server appends only `SpecialSlot5–9` by cloning the existing `SpecialSlot3` filter definition. It does not create, remove, replace, or change the native Camera slot.
 
 Default layout:
 
@@ -41,7 +43,7 @@ With the optional row enabled:
 The options are registered in BepInEx Configuration and are available through the F12 Configuration Manager when installed.
 
 - `ShowAdditionalRow` — off by default. When enabled, displays `SpecialSlot7–9` as the third row. The backpack area reserves the extra height so the row does not overlap it. If any slot in the row contains an item, the row remains visible even after the option is switched off.
-- `AllowCameraSlot` — off by default. When off, normal inventory operations cannot place items into the vanilla Camera slot (`SpecialSlot4`). Enable it to allow normal use of that slot. This does not delete or move an item already stored there.
+- `AllowCameraSlot` — off by default. When off, normal inventory operations cannot place items into the vanilla Camera slot. Enable it to allow normal use of that slot. This does not delete or move an item already stored there.
 
 Without the Configuration Manager, edit:
 
