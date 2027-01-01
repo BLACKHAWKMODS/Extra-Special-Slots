@@ -68,12 +68,13 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
         }
     }
 
-    internal static void CreateSlotsPostfix(SearchableSlotView __instance)
+    internal static void CreateSlotsPostfix(SearchableSlotView __instance, Item __0)
     {
         try
         {
             if (__instance == null || __instance.Slot == null ||
-                !string.Equals(__instance.Slot.ID, "Pockets", StringComparison.OrdinalIgnoreCase))
+                !string.Equals(__instance.Slot.ID, "Pockets", StringComparison.OrdinalIgnoreCase) ||
+                __0 is not CompoundItem compound)
             {
                 return;
             }
@@ -93,37 +94,32 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
                 return;
             }
 
-            var views = new List<SlotView>();
-            for (var i = 0; i < panelRect.childCount; i++)
-            {
-                var child = panelRect.GetChild(i);
-                var view = child.GetComponent<SlotView>();
-                if (view == null || view == template || view.Slot == null)
-                {
-                    continue;
-                }
+            // Bind to the actual inventory slot objects and their original order.
+            // Do not infer the slot list from UI children or from Slot.ID prefixes:
+            // the vanilla Camera slot may have a different name from SpecialSlotN.
+            var boundSlots = compound.Slots
+                .Where(slot => slot != null && (slot.IsSpecial || IsCameraSlot(slot)))
+                .ToArray();
 
-                var slotId = view.Slot.ID;
-                if (slotId.StartsWith("SpecialSlot", StringComparison.OrdinalIgnoreCase) &&
-                    TryGetSlotNumber(slotId, out _))
-                {
-                    views.Add(view);
-                }
+            if (boundSlots.Length < 6)
+            {
+                var names = string.Join(", ", boundSlots.Select(slot => $"{slot.Name} [{slot.ID}]"));
+                LogSource.LogWarning(
+                    $"ExtraSpecialSlots: only {boundSlots.Length} special slots were found in the pockets item: [{names}]. Expected at least 6; leaving the native layout unchanged.");
+                return;
             }
 
-            views.Sort((left, right) =>
+            var cameraSlots = boundSlots.Where(IsCameraSlot).ToArray();
+            if (cameraSlots.Length == 0)
             {
-                TryGetSlotNumber(left.Slot.ID, out var leftNumber);
-                TryGetSlotNumber(right.Slot.ID, out var rightNumber);
-                return leftNumber.CompareTo(rightNumber);
-            });
-
-            // The game supplies SpecialSlot1-4, including the native Camera slot.
-            // This mod supplies SpecialSlot5-6 and optional SpecialSlot7-9.
-            if (views.Count < 6)
+                LogSource.LogWarning(
+                    "ExtraSpecialSlots: no Camera slot identity (Camera/CameraSlot/SpecialSlot4) was found in the bound inventory slots. AllowCameraSlot cannot gate a slot until its runtime identity is known.");
+            }
+            else
             {
-                LogSource.LogWarning($"ExtraSpecialSlots: found {views.Count} special-slot views; expected at least 6. The native layout was left unchanged.");
-                return;
+                LogSource.LogInfo(
+                    "ExtraSpecialSlots: Camera slot identity = " +
+                    string.Join(", ", cameraSlots.Select(slot => $"Name={slot.Name}, ID={slot.ID}")) + ".");
             }
 
             var layout = panelRect.GetComponent<SpecialSlotsLayout>();
@@ -142,12 +138,10 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
                 layout.Initialize(padding, spacing);
             }
 
-            layout.Bind(__instance, template, views.ToArray());
+            layout.Bind(__instance, template, boundSlots);
             layout.Apply();
             layout.LogBindings();
             LayoutRebuilder.MarkLayoutForRebuild(panelRect);
-
-            LogSource.LogInfo($"ExtraSpecialSlots: arranged {views.Count} special-slot views; optional row visible = {layout.OptionalRowVisible}.");
         }
         catch (Exception e)
         {
@@ -156,12 +150,27 @@ public sealed class ExtraSpecialSlotsPlugin : BasePlugin
         }
     }
 
-    private static bool TryGetSlotNumber(string slotId, out int number)
+    internal static bool IsCameraSlot(Slot slot)
     {
-        number = 0;
-        const string prefix = "SpecialSlot";
-        return slotId.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
-               int.TryParse(slotId.Substring(prefix.Length), out number);
+        if (slot == null)
+        {
+            return false;
+        }
+
+        return IsCameraSlotIdentity(slot.Name) || IsCameraSlotIdentity(slot.ID);
+    }
+
+    private static bool IsCameraSlotIdentity(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        return string.Equals(value, "Camera", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, "CameraSlot", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, "SpecialSlot4", StringComparison.OrdinalIgnoreCase) ||
+               value.Contains("Camera", StringComparison.OrdinalIgnoreCase);
     }
 }
 
@@ -173,9 +182,9 @@ public sealed class SpecialSlotsCreateSlotsPatch : ModulePatch
     }
 
     [PatchPostfix]
-    public static void Postfix(SearchableSlotView __instance)
+    public static void Postfix(SearchableSlotView __instance, Item __0)
     {
-        ExtraSpecialSlotsPlugin.CreateSlotsPostfix(__instance);
+        ExtraSpecialSlotsPlugin.CreateSlotsPostfix(__instance, __0);
     }
 }
 
@@ -200,7 +209,7 @@ internal sealed class CameraSlotAvailabilityPatch : ModulePatch
             ignoreRestrictions ||
             __instance == null ||
             item == null ||
-            !string.Equals(__instance.ID, "SpecialSlot4", StringComparison.OrdinalIgnoreCase) ||
+            !ExtraSpecialSlotsPlugin.IsCameraSlot(__instance) ||
             __result.Failed)
         {
             return;
