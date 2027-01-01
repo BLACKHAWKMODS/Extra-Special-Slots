@@ -1,23 +1,30 @@
-# SPT 5.0.1 v2.0.3 test checklist
+# SPT 5.0.1 v2.0.4 test checklist
 
 Install both DLLs from the ZIP into the SPT installation root.
 
-## Expected startup diagnostics
+## Fika
+- Use the Fika 3 generation built for EFT `1.3.5.1.48982` / SPT 5.x.
+- Install the server DLL on the Fika backend and the client DLL on player clients.
+- Do not install the client DLL on Fika Headless unless needed for another reason; when present, `com.fika.headless` detection must skip UI patches.
+- Check client log for `[ESS][CLIENT][INFO][fika.headless]` on a headless client.
 
-- Server prints one summary line with added slot count and whether the vanilla Camera slot was found.
-- Client logs the Camera slot's runtime name and ID once when the pockets view is created.
-- Client reports the number of views bound to the actual inventory slot list; any missing view is named, and later slots must not shift into its position.
+## Server diagnostics
+- Standard console should show one `[ESS][SERVER][complete]` INFO summary.
+- To see template and per-slot details, configure the dedicated Debug logger described in `LOGGING.md`.
+- Check the debug file for `template.lookup`, `template.slots.before`, `slot.added`, and `template.complete`.
+- On clone failure, a `[ESS][SERVER][slot.clone]` message should explain the missing reflection member/collection or include the full exception.
 
-## Inventory layout
+## Client diagnostics
+- Confirm `[ESS][CLIENT][INFO][bootstrap.complete]` on a normal player client.
+- Confirm patch target messages for `SearchableSlotView.CreateSlots` and `Slot.CheckConditions`.
+- Open inventory and capture the `inventory.create-slots`, `layout.bind.scan`, and `layout.bindings` messages.
+- Confirm 6 slots by default and 9 when `ShowAdditionalRow` is enabled.
+- Confirm the Camera slot identity (Name/ID) is present and `AllowCameraSlot` defaults to false.
+- Check `layout.backpack-reserve` when enabling the third row.
 
-1. Open the inventory.
-2. Confirm every native special slot appears in its original inventory order, including Camera.
-3. Confirm SpecialSlot5 and SpecialSlot6 are visible by default.
-4. Enable Layout -> ShowAdditionalRow and confirm all three slots SpecialSlot7, SpecialSlot8 and SpecialSlot9 appear.
-5. Confirm the backpack is pushed down and not covered by the third row.
-
-## F12
-
-- `ShowAdditionalRow` defaults to false; when enabled, shows SpecialSlot7-9.
-- `AllowCameraSlot` defaults to false; while false, normal inventory placement into the native Camera slot must be rejected. When enabled, the game's own item filter should still apply.
-- Existing items must not be deleted or moved by toggling either option.
+## Required game checks
+- Native slots stay in original order.
+- SpecialSlot5-6 show by default; SpecialSlot7-9 show when the optional row is enabled.
+- Backpack does not overlap the third row.
+- Camera item placement is rejected while `AllowCameraSlot` is off and the game's own filter applies when it is on.
+- No items are lost or moved when toggling settings.
